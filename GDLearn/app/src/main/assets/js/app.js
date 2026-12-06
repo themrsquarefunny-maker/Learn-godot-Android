@@ -594,8 +594,9 @@
         var btns = [];
         opts.forEach(function (o, oi) {
           var b = el('button', 'opt');
-          b.innerHTML = '<span class="mk">' + 'ABCDE'[oi] + ')</span>';
-          b.appendChild(document.createTextNode(o));
+          var mk = el('span', 'mk', 'ABCDE'[oi] + ')');
+          b.appendChild(mk);
+          b.appendChild(document.createTextNode(' ' + o));
           b.onclick = function () {
             if (state.answered) return;
             state.answered = true;
