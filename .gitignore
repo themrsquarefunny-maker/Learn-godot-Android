@@ -1,0 +1,11 @@
+# Build de Android
+GDLearn/.gradle/
+GDLearn/build/
+GDLearn/app/build/
+GDLearn/local.properties
+*.iml
+.idea/
+.DS_Store
+
+# El APK no se versiona: lo genera GitHub Actions
+*.apk
