@@ -2,9 +2,10 @@
 <resources>
     <!-- Tema oscuro sin barra de acción: la app dibuja su propia interfaz. -->
     <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
-        <item name="android:windowBackground">#0f1218</item>
-        <item name="android:statusBarColor">#0f1218</item>
-        <item name="android:navigationBarColor">#0f1218</item>
+        <item name="android:windowBackground">@color/app_bg</item>
+        <item name="android:statusBarColor">@color/app_bg</item>
+        <item name="android:navigationBarColor">@color/app_bg</item>
+        <item name="android:colorBackground">@color/app_bg</item>
         <item name="android:windowLightStatusBar">false</item>
     </style>
 </resources>

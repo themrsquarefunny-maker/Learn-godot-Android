@@ -15,6 +15,19 @@
   }
 
   window.addEventListener('hashchange', notify);
+
+  // Como app.js, este script vive en <head>: si el DOM aún no está listo,
+  // el puente también debe avisar en cuanto lo esté.
+  function start() {
+    notify();
+    var splash = document.getElementById('boot');
+    if (splash && splash.parentNode) splash.parentNode.removeChild(splash);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', start);
+  } else {
+    start();
+  }
   window.addEventListener('load', notify);
 
   // Llamada desde Kotlin cuando se pulsa el botón físico "atrás"

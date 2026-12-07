@@ -7,7 +7,11 @@
 (function () {
   'use strict';
 
-  var APP = document.getElementById('app');
+  /* #app se busca en cada uso: este script puede cargarse desde <head>,
+     cuando el <body> todavía no existe. Nunca usar un nodo capturado
+     al inicio sin comprobar que no es null. */
+  function root() { return document.getElementById('app'); }
+  function requireRoot() { return document.getElementById('app') || document.body; }
   var LS_KEY = 'gdf.progress.v2';
   var LS_LAST = 'gdf.last.v2';
 
@@ -177,6 +181,7 @@
      VISTA: inicio
      ======================================================================= */
   function viewHome() {
+    var APP = requireRoot();
     clear(APP);
     var head = el('div', 'top');
     head.appendChild(el('div', 'logo', 'GD'));
@@ -353,6 +358,7 @@
      VISTA: una parte del curso (teoría agrupada)
      ======================================================================= */
   function viewPart(id) {
+    var APP = requireRoot();
     var p = part(id);
     clear(APP);
     if (!p) { viewCourse(); return; }
@@ -409,6 +415,7 @@
      VISTA: lista del curso
      ======================================================================= */
   function viewCourse() {
+    var APP = requireRoot();
     clear(APP);
     APP.appendChild(topBar('Curso completo', (window.COURSE || []).length + ' lecciones · teoría + práctica', '/'));
     var crs = window.COURSE || [];
@@ -446,6 +453,7 @@
      VISTA: lección
      ======================================================================= */
   function viewLesson(id) {
+    var APP = requireRoot();
     var crs = window.COURSE || [];
     var les = crs.filter(function (x) { return String(x.id) === String(id); })[0];
     clear(APP);
@@ -711,6 +719,7 @@
      VISTA: guía de referencia (/info/id)
      ======================================================================= */
   function viewInfo(id) {
+    var APP = requireRoot();
     var info = (window.INFO || []).filter(function (x) { return x.id === id; })[0];
     clear(APP);
     if (!info) {
@@ -732,6 +741,7 @@
      VISTA: laboratorio
      ======================================================================= */
   function viewLab() {
+    var APP = requireRoot();
     clear(APP);
     APP.appendChild(topBar('Laboratorio', 'Monta un juego completo paso a paso', '/'));
     var lab = document.createElement('div');
@@ -759,6 +769,34 @@
   }
 
   window.addEventListener('hashchange', function () { render(); window.scrollTo(0, 0); });
-  window.addEventListener('load', function () { render(); });
-  if (document.readyState === 'complete' || document.readyState === 'interactive') render();
+
+  /* Arranque: si este script se ejecuta desde <head>, el <body> y #app
+     pueden no existir todavía. Esperamos a que el DOM esté listo
+     (DOMContentLoaded) y solo entonces pintamos. */
+  function boot() {
+    if (boot.done) return;
+    if (!document.getElementById('app')) return;   // el body aún no está
+    boot.done = true;
+    try {
+      render();
+    } catch (err) {
+      // Nunca dejar la pantalla vacía: enseñar el error.
+      var app = document.getElementById('app');
+      if (app) {
+        app.innerHTML = '<div style="padding:24px">' +
+          '<h2 style="color:#ffc857">Error al dibujar la pantalla</h2>' +
+          '<pre style="white-space:pre-wrap;color:#ff6b6b"></pre></div>';
+        app.querySelector('pre').textContent = String(err && err.stack || err);
+      }
+      throw err;
+    }
+    var splash = document.getElementById('boot');
+    if (splash && splash.parentNode) splash.parentNode.removeChild(splash);
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+  window.addEventListener('load', boot);
 })();

@@ -22,6 +22,18 @@ jobs:
         with:
           gradle-version: 8.9
 
+      # Prueba de humo: reproduce cómo carga el WebView (scripts en <head>)
+      # y falla el build si la app arranca en blanco.
+      - name: Configurar Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Prueba de arranque de la app
+        run: |
+          npm install --no-save jsdom
+          node .github/boot-test.js
+
       - name: Compilar APK (debug)
         run: gradle assembleDebug --no-daemon
         working-directory: GDLearn

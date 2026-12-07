@@ -11,6 +11,7 @@
   (window.COURSE, window.INFO, window.LAB_HTML) existen antes de que
   el motor de app.js intente leerlos al cargar el documento.
   Orden obligatorio: datos (course*, lab, info) → puente → app.js
+  app.js NO usa #app hasta DOMContentLoaded (el <body> aún no existe aquí).
 -->
 <script src="js/course1.js"></script>
 <script src="js/course2.js"></script>
@@ -19,8 +20,26 @@
 <script src="js/info.js"></script>
 <script src="js/android-bridge.js"></script>
 <script src="js/app.js"></script>
+<script>
+  /* Red de seguridad: si algo falla al arrancar, se ve un mensaje,
+     nunca una pantalla negra vacía. */
+  window.addEventListener('error', function (e) {
+    var b = document.getElementById('boot');
+    if (!b || b.getAttribute('data-done') === '1') return;
+    b.setAttribute('data-done', '1');
+    b.innerHTML = '<h2 style="color:#ffc857">No se pudo iniciar</h2>' +
+      '<p style="color:#a9b6c9">Detalle técnico:</p>' +
+      '<pre style="white-space:pre-wrap;color:#ff6b6b;background:#0a0e14;padding:10px;border-radius:10px"></pre>';
+    b.querySelector('pre').textContent = (e.message || 'error desconocido') +
+      '\n' + (e.filename || '') + ':' + (e.lineno || '');
+  });
+</script>
 </head>
 <body>
 <div id="app"></div>
+<!-- Se quita en cuanto el motor pinta la primera pantalla -->
+<div id="boot" style="padding:40px 20px;color:#a9b6c9;text-align:center;font-family:sans-serif">
+  Cargando el curso…
+</div>
 </body>
 </html>
