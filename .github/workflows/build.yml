@@ -48,6 +48,11 @@ jobs:
           grep -E "^(e: |FAILURE|\* What went wrong|Caused by|> Task .* FAILED)" -A3 /tmp/build.log | head -80 || true
           echo "--- últimos 60 renglones ---"
           tail -60 /tmp/build.log
+          # Publicar las últimas líneas como anotaciones (visibles por API)
+          tail -25 /tmp/build.log | while IFS= read -r line; do
+            esc=$(printf '%s' "$line" | sed 's/%/%25/g; s/\r//g')
+            echo "::error::$esc"
+          done
 
       # El log completo como artefacto: permite diagnosticar sin acceso a logs.
       - name: Publicar log de compilación
