@@ -35,8 +35,22 @@ jobs:
           node .github/boot-test.js
 
       - name: Compilar APK (debug)
-        run: gradle assembleDebug --no-daemon
         working-directory: GDLearn
+        run: |
+          set -o pipefail
+          gradle assembleDebug --no-daemon 2>&1 | tee /tmp/build.log
+
+      # Si la compilación falla, publicar el error real como anotación
+      # (los logs de Actions no siempre son accesibles desde fuera).
+      - name: Mostrar error de compilación
+        if: failure()
+        run: |
+          grep -E "^(e: |FAILURE|\* What went wrong|Caused by|> Task .* FAILED)" -A3 /tmp/build.log | head -60 || true
+          echo "--- últimos 40 renglones ---"
+          tail -40 /tmp/build.log
+          ERR=$(grep -m1 -E "^e: " /tmp/build.log | sed 's/%/%25/g; s/\r/%0D/g; s/\n/%0A/g')
+          [ -n "$ERR" ] && echo "::error title=Kotlin::$ERR"
+          exit 0
 
       - name: Comprobar que el APK existe
         run: ls -la GDLearn/app/build/outputs/apk/debug/
