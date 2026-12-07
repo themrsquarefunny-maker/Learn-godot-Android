@@ -9,3 +9,7 @@ GDLearn/local.properties
 
 # El APK no se versiona: lo genera GitHub Actions
 *.apk
+
+# Dependencias locales de pruebas (jsdom)
+node_modules/
+package-lock.json
