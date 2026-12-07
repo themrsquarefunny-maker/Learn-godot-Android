@@ -49,10 +49,13 @@ jobs:
           echo "--- últimos 60 renglones ---"
           tail -60 /tmp/build.log
           # Publicar las últimas líneas como anotaciones (visibles por API)
-          tail -25 /tmp/build.log | while IFS= read -r line; do
+          # Publicar SOLO la sección del error, línea por línea
+          grep -nE "What went wrong|A problem occurred|Could not |Execution failed|e: file|error:|Caused by" /tmp/build.log \
+            | head -20 | cut -c1-300 > /tmp/errlines.txt || true
+          while IFS= read -r line; do
             esc=$(printf '%s' "$line" | sed 's/%/%25/g; s/\r//g')
             echo "::error::$esc"
-          done
+          done < /tmp/errlines.txt
 
       # El log completo como artefacto: permite diagnosticar sin acceso a logs.
       - name: Publicar log de compilación
