@@ -45,12 +45,18 @@ jobs:
       - name: Mostrar error de compilación
         if: failure()
         run: |
-          grep -E "^(e: |FAILURE|\* What went wrong|Caused by|> Task .* FAILED)" -A3 /tmp/build.log | head -60 || true
-          echo "--- últimos 40 renglones ---"
-          tail -40 /tmp/build.log
-          ERR=$(grep -m1 -E "^e: " /tmp/build.log | sed 's/%/%25/g; s/\r/%0D/g; s/\n/%0A/g')
-          [ -n "$ERR" ] && echo "::error title=Kotlin::$ERR"
-          exit 0
+          grep -E "^(e: |FAILURE|\* What went wrong|Caused by|> Task .* FAILED)" -A3 /tmp/build.log | head -80 || true
+          echo "--- últimos 60 renglones ---"
+          tail -60 /tmp/build.log
+
+      # El log completo como artefacto: permite diagnosticar sin acceso a logs.
+      - name: Publicar log de compilación
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: /tmp/build.log
+          if-no-files-found: ignore
 
       - name: Comprobar que el APK existe
         run: ls -la GDLearn/app/build/outputs/apk/debug/
