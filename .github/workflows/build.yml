@@ -50,8 +50,10 @@ jobs:
           tail -60 /tmp/build.log
           # Publicar las últimas líneas como anotaciones (visibles por API)
           # Publicar SOLO la sección del error, línea por línea
-          grep -nE "What went wrong|A problem occurred|Could not |Execution failed|e: file|error:|Caused by" /tmp/build.log \
-            | head -20 | cut -c1-300 > /tmp/errlines.txt || true
+          grep -nE "What went wrong|A problem occurred|Execution failed|e: file|error:|Caused by|ERROR:|resource" /tmp/build.log \
+            | head -30 | cut -c1-300 > /tmp/errlines.txt || true
+          # Bloque completo tras "What went wrong"
+          awk '/What went wrong/{f=1} f{print NR": "$0; c++} c>28{exit}' /tmp/build.log | cut -c1-400 >> /tmp/errlines.txt
           while IFS= read -r line; do
             esc=$(printf '%s' "$line" | sed 's/%/%25/g; s/\r//g')
             echo "::error::$esc"
