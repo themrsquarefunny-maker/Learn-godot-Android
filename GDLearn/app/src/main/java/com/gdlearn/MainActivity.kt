@@ -2,17 +2,15 @@ package com.gdlearn
 
 import android.annotation.SuppressLint
 import android.app.Activity
-import android.content.ActivityNotFoundException
-import android.content.Intent
 import android.graphics.Color
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.util.Log
-import android.view.View
+import android.view.ViewGroup
 import android.webkit.ConsoleMessage
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -38,49 +36,45 @@ import java.io.IOException
 class MainActivity : Activity() {
 
     private lateinit var root: FrameLayout
-    private lateinit var web: WebView
+    private var web: WebView? = null
     private var canGoBackInApp: Boolean = false
-
-    private val baseUrl = "https://$ASSET_HOST/index.html"
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
         root = FrameLayout(this)
-        root.setBackgroundColor(Color.parseColor("#0f1218"))
+        root.setBackgroundColor(BG)
         setContentView(root)
 
-        web = try {
+        val view: WebView = try {
             WebView(this)
         } catch (t: Throwable) {
-            // Algunos dispositivos sin WebView instalado llegan aquí.
+            // Dispositivos sin proveedor de WebView instalado.
             showFatal(
                 "No se pudo iniciar el visor web de Android.\n\n" +
-                    "Abre Play Store y actualiza \"Android System WebView\", " +
-                    "o instala un navegador Chrome, y vuelve a abrir la app.\n\n" +
+                    "Actualiza \"Android System WebView\" desde Play Store " +
+                    "e intenta de nuevo.\n\n" +
                     "Detalle: ${t.javaClass.simpleName}: ${t.message}"
             )
             return
         }
 
-        web.setBackgroundColor(Color.parseColor("#0f1218"))
-        web.settings.apply {
+        view.setBackgroundColor(BG)
+        view.settings.apply {
             javaScriptEnabled = true
             domStorageEnabled = true          // localStorage: progreso del curso
             databaseEnabled = true
-            allowFileAccess = false           // no hace falta: servimos por intercepción
+            allowFileAccess = false           // servimos por intercepción
             allowContentAccess = false
             loadsImagesAutomatically = true
             builtInZoomControls = false
             displayZoomControls = false
-            useWideViewPort = false
-            loadWithOverviewMode = false
         }
 
-        web.webViewClient = object : WebViewClient() {
+        view.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
-                view: WebView?,
+                webView: WebView?,
                 request: WebResourceRequest?
             ): WebResourceResponse? {
                 val uri = request?.url ?: return null
@@ -89,11 +83,11 @@ class MainActivity : Activity() {
             }
 
             override fun onReceivedError(
-                view: WebView?,
+                webView: WebView?,
                 request: WebResourceRequest?,
-                error: android.webkit.WebResourceError?
+                error: WebResourceError?
             ) {
-                // Solo nos interesa el documento principal, no cada subrecurso.
+                // Solo el documento principal: los subrecursos no son críticos.
                 if (request?.isForMainFrame == true) {
                     showFatal(
                         "No se pudo cargar el contenido de la app.\n\n" +
@@ -101,31 +95,36 @@ class MainActivity : Activity() {
                     )
                 }
             }
+
+            override fun onPageFinished(webView: WebView?, url: String?) {
+                Log.d(TAG, "Página cargada: $url")
+            }
         }
 
-        // Visibilidad de errores JS en logcat: adb logcat -s GDLearn
-        web.webChromeClient = object : WebChromeClient() {
+        // Los errores de JavaScript se ven con: adb logcat -s GDLearn
+        view.webChromeClient = object : WebChromeClient() {
             override fun onConsoleMessage(msg: ConsoleMessage): Boolean {
-                Log.d("GDLearn", "${msg.message()} (${msg.sourceId()}:${msg.lineNumber()})")
+                Log.d(TAG, "JS ${msg.message()} (${msg.sourceId()}:${msg.lineNumber()})")
                 return true
             }
         }
 
-        web.addJavascriptInterface(Bridge(), "GDLearn")
+        view.addJavascriptInterface(Bridge(), "GDLearn")
 
         root.addView(
-            web,
+            view,
             FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
+        web = view
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.setDecorFitsSystemWindows(false)
         }
 
-        web.loadUrl(baseUrl)
+        view.loadUrl("https://$ASSET_HOST/index.html")
     }
 
     /** Sirve un archivo de app/src/main/assets como respuesta web. */
@@ -140,36 +139,31 @@ class MainActivity : Activity() {
             clean.endsWith(".png") -> "image/png"
             clean.endsWith(".jpg") || clean.endsWith(".jpeg") -> "image/jpeg"
             clean.endsWith(".webp") -> "image/webp"
-            clean.endsWith(".woff2") -> "font/woff2"
-            clean.endsWith(".ttf") -> "font/ttf"
             else -> "application/octet-stream"
         }
-        val charset = if (mime.startsWith("text/") || mime.contains("javascript") || mime.contains("json")) {
-            "utf-8"
-        } else {
-            null
-        }
+        val charset: String? = if (mime.startsWith("text/") || mime.contains("javascript") ||
+            mime.contains("json")
+        ) "utf-8" else null
+
         return try {
-            val stream = assets.open(clean)
-            WebResourceResponse(mime, charset, 200, "OK", mapOf(
-                "Cache-Control" to "no-cache"
-            ), stream)
-        } catch (e: IOException) {
-            Log.w("GDLearn", "Asset no encontrado: $clean")
             WebResourceResponse(
-                "text/plain",
-                "utf-8",
-                404,
-                "Not Found",
-                emptyMap(),
+                mime, charset, 200, "OK",
+                mapOf("Cache-Control" to "no-cache"),
+                assets.open(clean)
+            )
+        } catch (e: IOException) {
+            Log.w(TAG, "Asset no encontrado: $clean")
+            WebResourceResponse(
+                "text/plain", "utf-8", 404, "Not Found",
+                HashMap<String, String>(),
                 ByteArrayInputStream("No encontrado: $clean".toByteArray())
             )
         }
     }
 
-    /** Pantalla de error legible: nunca dejamos al usuario con un negro vacío. */
+    /** Pantalla de error legible: nunca dejamos un negro vacío. */
     private fun showFatal(message: String) {
-        Log.e("GDLearn", message)
+        Log.e(TAG, message)
         root.removeAllViews()
         val text = TextView(this).apply {
             setTextColor(Color.parseColor("#e6edf3"))
@@ -182,8 +176,8 @@ class MainActivity : Activity() {
         root.addView(
             scroll,
             FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.MATCH_PARENT,
-                FrameLayout.LayoutParams.MATCH_PARENT
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
         )
     }
@@ -198,11 +192,16 @@ class MainActivity : Activity() {
 
     @Deprecated("Se mantiene el comportamiento clásico del botón atrás")
     override fun onBackPressed() {
+        val view = web
+        if (view == null) {
+            finish()
+            return
+        }
         // Pide a la web que vuelva a la pantalla anterior.
-        web.evaluateJavascript(
-            "(function(){ try { if (window.GDLearnGoBack) { return window.GDLearnGoBack() === true; } } catch (e) { return false; } return false; })()"
+        view.evaluateJavascript(
+            "(function(){ try { if (window.GDLearnGoBack) " +
+                "{ return window.GDLearnGoBack() === true; } } catch (e) {} return false; })()"
         ) { result ->
-            // JS devuelve "true" si navegó dentro de la app.
             if (result?.contains("true") != true && !canGoBackInApp) {
                 finish()
             }
@@ -210,14 +209,17 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        if (this::web.isInitialized) {
-            web.loadUrl("about:blank")
-            web.destroy()
+        web?.let { view ->
+            view.loadUrl("about:blank")
+            view.destroy()
         }
+        web = null
         super.onDestroy()
     }
 
     companion object {
+        private const val TAG = "GDLearn"
         private const val ASSET_HOST = "appassets.gdlearn"
+        private val BG: Int = Color.parseColor("#0f1218")
     }
 }
