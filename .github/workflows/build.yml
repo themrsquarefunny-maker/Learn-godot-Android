@@ -40,33 +40,16 @@ jobs:
           set -o pipefail
           gradle assembleDebug --no-daemon 2>&1 | tee /tmp/build.log
 
-      # Si la compilación falla, publicar el error real como anotación
-      # (los logs de Actions no siempre son accesibles desde fuera).
-      - name: Mostrar error de compilación
+      # Si falla, dejar el error a la vista en el resumen del job.
+      - name: Resumen del error
         if: failure()
         run: |
-          grep -E "^(e: |FAILURE|\* What went wrong|Caused by|> Task .* FAILED)" -A3 /tmp/build.log | head -80 || true
-          echo "--- últimos 60 renglones ---"
-          tail -60 /tmp/build.log
-          # Publicar las últimas líneas como anotaciones (visibles por API)
-          # Publicar SOLO la sección del error, línea por línea
-          grep -nE "What went wrong|A problem occurred|Execution failed|e: file|error:|Caused by|ERROR:|resource" /tmp/build.log \
-            | head -30 | cut -c1-300 > /tmp/errlines.txt || true
-          # Bloque completo tras "What went wrong"
-          awk '/What went wrong/{f=1} f{print NR": "$0; c++} c>28{exit}' /tmp/build.log | cut -c1-400 >> /tmp/errlines.txt
-          while IFS= read -r line; do
-            esc=$(printf '%s' "$line" | sed 's/%/%25/g; s/\r//g')
-            echo "::error::$esc"
-          done < /tmp/errlines.txt
-
-      # El log completo como artefacto: permite diagnosticar sin acceso a logs.
-      - name: Publicar log de compilación
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: build-log
-          path: /tmp/build.log
-          if-no-files-found: ignore
+          {
+            echo "## Falló la compilación"
+            echo '```'
+            awk '/What went wrong/{f=1} f{print; c++} c>20{exit}' /tmp/build.log || tail -40 /tmp/build.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Comprobar que el APK existe
         run: ls -la GDLearn/app/build/outputs/apk/debug/

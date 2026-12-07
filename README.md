@@ -96,6 +96,30 @@ La app es HTML puro: abre `GDLearn/app/src/main/assets/index.html`
 
 - Los `<pre>` de las guías y del laboratorio se resaltan automáticamente.
 
+## Si la app se abre en negro
+
+Ese síntoma viene de la web, no de Android. Pasos de diagnóstico:
+
+1. Conecta el teléfono por USB y ejecuta `adb logcat -s GDLearn`. Cada
+   mensaje de la consola de JavaScript aparece ahí con archivo y línea.
+2. En el propio emulador/navegador del teléfono abre
+   `https://appassets.gdlearn/index.html` (no se puede: es un origen
+   interno) o, más sencillo, prueba el contenido en el navegador con
+   `python3 -m http.server` dentro de `app/src/main/assets`.
+3. Si la web carga bien, el problema es del WebView: revisa que
+   "Android System WebView" esté actualizado.
+
+Desde esta versión la app ya no se queda en negro: si el contenido no
+carga, muestra el mensaje de error en pantalla y el CI ejecuta una prueba
+de arranque (`.github/boot-test.js`) en cada build que falla si la portada
+sale vacía.
+
+Errores ya corregidos que provocaban este síntoma:
+
+- `app.js` capturaba `#app` desde `<head>` (el `<body>` aún no existía).
+- Comentarios `<!-- ... --bg ... -->` en `res/values/*.xml`: AAPT2 rechaza
+  `--` dentro de un comentario XML y `mergeDebugResources` fallaba.
+
 ## Fuentes
 
 - Documentación oficial de Godot 4.x: <https://docs.godotengine.org/en/stable/>
